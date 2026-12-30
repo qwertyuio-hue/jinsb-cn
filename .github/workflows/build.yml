@@ -1,0 +1,32 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip localized source
+        run: |
+          unzip -q jinsb-cn.zip
+          ls
+      - name: Build unsigned
+        run: |
+          cd jinsb-*/ 
+          python3 tools/make_source.py source --inline jinsb/default_source.json
+          xcodebuild -project jinsb.xcodeproj -scheme jinsb -configuration Debug -sdk iphoneos -derivedDataPath build PRODUCT_BUNDLE_IDENTIFIER=com.34306.jinsb ARCHS=arm64e ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          cd jinsb-*/
+          APP=$(find build -name "*.app" -maxdepth 4 | head -1)
+          echo "APP=$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qr ../jinsb-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jinsb-unsigned-ipa
+          path: jinsb-unsigned.ipa
